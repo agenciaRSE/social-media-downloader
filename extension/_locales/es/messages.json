@@ -28,5 +28,11 @@
   },
   "fallbackName": {
     "message": "Vídeo"
+  },
+  "downloadImage": {
+    "message": "Descargar imagen"
+  },
+  "fallbackImageName": {
+    "message": "Imagen"
   }
 }

@@ -4,8 +4,8 @@
 
 What it does, and why:
 
-- **Access to linkedin.com, x.com and instagram.com pages:** to place the download button on each video and read, inside the page, the address of its MP4 file, the author's name and the first line of the post. The last two are used only to name the file.
-- **Access to their media servers (licdn.com, video.twimg.com, cdninstagram.com and fbcdn.net):** to check the size of each version of the video and pick the best one.
+- **Access to linkedin.com, x.com and instagram.com pages:** to place the download button on each video or photo and read, inside the page, the address of its file, the author's name and the first line of the post. The last two are used only to name the file.
+- **Access to their media servers (licdn.com, video.twimg.com, pbs.twimg.com, cdninstagram.com and fbcdn.net):** to check each version of the video or photo and pick the best one.
 - **`downloads` permission:** to save the file to your computer with Chrome's own download manager.
 
 The only network requests go to those media servers, and only when you click the button.

@@ -1,4 +1,4 @@
-// Pone el botón sobre cada vídeo y pide la descarga a background.js.
+// Pone el botón sobre cada vídeo o foto y pide la descarga a background.js.
 (() => {
   const ICONS = {
     idle: 'M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14',
@@ -7,7 +7,8 @@
     error: 'M12 6v7m0 4v.5',
   };
   const t = (key) => chrome.i18n.getMessage(key);
-  const LABEL = t('download');
+  const isVideo = (media) => media.tagName === 'VIDEO';
+  const getLabel = (media) => t(isVideo(media) ? 'download' : 'downloadImage');
 
   function getUrls(video) {
     let urls = [];
@@ -27,13 +28,23 @@
         '[data-testid="expandable-text-box"], [data-test-id="main-feed-activity-card__commentary"], .update-components-text'
       )),
     getHost: (video) => video.parentElement?.closest('[data-vjs-player], .video-js') ?? video.parentElement,
+    getImages: () => [],
   };
 
   const X = {
     profile: /^\/\w+$/,
-    getCard: getCardAround,
+    getCard: (media) => media.closest('article') ?? media.closest('[role="dialog"]')?.querySelector('article'),
     getText: (card) => firstLine(card.querySelector('[lang]')),
     getHost: getOuterBox,
+    // En la pestaña Multimedia no hay publicación alrededor: el usuario sale del enlace.
+    getFallbackName: (media) =>
+      (media.closest('a[href*="/status/"]')?.pathname ?? location.pathname).match(/^\/(\w+)\/status\//)?.[1] ?? '',
+    getImages: () => [...document.querySelectorAll('img[src*="//pbs.twimg.com/media/"]')].filter((img) => img.offsetWidth >= 100),
+    // «orig» es el archivo que subió el autor y solo existe en su formato.
+    getImageUrls: ({ src }) => {
+      const base = src.split('?')[0].replace(/\.\w+$/, '');
+      return [`${base}?format=jpg&name=orig`, `${base}?format=png&name=orig`, src];
+    },
   };
 
   const INSTAGRAM = {
@@ -41,6 +52,10 @@
     getCard: getCardAround,
     getText: getInstagramText,
     getHost: getOuterBox,
+    // Las fotos con enlace son miniaturas de otras publicaciones o portadas de reels.
+    getImages: () => [...document.querySelectorAll('main img, article img, [role="dialog"] img')]
+      .filter((img) => !img.closest('a[href]') && img.offsetWidth >= 200 && !isUnderVideo(img)),
+    getImageUrls: (img) => [img.currentSrc || img.src],
   };
 
   const isSite = (domain) => location.hostname === domain || location.hostname.endsWith(`.${domain}`);
@@ -57,14 +72,24 @@
     return null;
   }
 
-  // X e Instagram tapan el vídeo con capas transparentes: el botón va en el contenedor
+  function isUnderVideo(img) {
+    const a = img.getBoundingClientRect();
+    const x = a.left + a.width / 2;
+    const y = a.top + a.height / 2;
+    return [...document.querySelectorAll('video')].some((video) => {
+      const b = video.getBoundingClientRect();
+      return x > b.left && x < b.right && y > b.top && y < b.bottom;
+    });
+  }
+
+  // X e Instagram tapan vídeos y fotos con capas transparentes: el botón va en el contenedor
   // más externo que mide lo mismo, sin salir de la diapositiva de un carrusel.
-  function getOuterBox(video) {
-    let host = video.parentElement;
+  function getOuterBox(media) {
+    let host = media.parentElement;
     const same = (a, b) => Math.abs(a - b) <= 4;
-    while (host && video.offsetWidth && !host.matches('li, article')) {
+    while (host && media.offsetWidth && !host.matches('li, article')) {
       const next = host.parentElement;
-      if (!next || !same(next.offsetWidth, video.offsetWidth) || !same(next.offsetHeight, video.offsetHeight)) break;
+      if (!next || !same(next.offsetWidth, media.offsetWidth) || !same(next.offsetHeight, media.offsetHeight)) break;
       if (next.querySelectorAll('video').length > 1) break;
       host = next;
     }
@@ -101,14 +126,14 @@
     return named.find((p) => p.links.length > 1) ?? named[0] ?? { links: [], name: '' };
   }
 
-  function getName(video) {
-    const card = site.getCard(video);
-    if (!card) return '';
+  function getName(media) {
+    const card = site.getCard(media);
+    if (!card) return site.getFallbackName?.(media) ?? '';
     const author = getAuthor(card);
     return [author.name, site.getText(card, author)].filter(Boolean).join(' - ');
   }
 
-  function setState(button, state, label = LABEL) {
+  function setState(button, state, label) {
     button.dataset.state = state;
     button.title = label;
     button.setAttribute('aria-label', label);
@@ -116,15 +141,16 @@
     button.querySelector('span').textContent = state === 'error' ? label : '';
   }
 
-  async function download(video, button) {
+  async function download(media, button) {
     if (button.dataset.state === 'busy') return;
     clearTimeout(button.resetTimer);
     setState(button, 'busy', t('preparing'));
     let error;
     try {
-      const urls = getUrls(video);
+      const video = isVideo(media);
+      const urls = video ? getUrls(media) : site.getImageUrls(media);
       if (urls.length) {
-        ({ error } = await chrome.runtime.sendMessage({ urls, name: getName(video) }));
+        ({ error } = await chrome.runtime.sendMessage({ urls, name: getName(media), type: video ? 'video' : 'image' }));
       } else {
         error = t('noMp4');
       }
@@ -133,7 +159,7 @@
       error = t('reload');
     }
     setState(button, error ? 'error' : 'done', error || t('started'));
-    button.resetTimer = setTimeout(() => setState(button, 'idle'), error ? 6000 : 2500);
+    button.resetTimer = setTimeout(() => setState(button, 'idle', getLabel(media)), error ? 6000 : 2500);
   }
 
   function place(button, host) {
@@ -142,41 +168,56 @@
   }
 
   const buttons = new WeakMap();
+  const withButton = new Set(); // fotos que tienen botón
 
-  function addButton(video) {
-    const host = site.getHost(video);
+  function addButton(media) {
+    const host = site.getHost(media);
     if (!host) return;
     // El reproductor envuelve el vídeo después de cargarlo: el botón se muda con él.
-    const existing = buttons.get(video);
+    const existing = buttons.get(media);
     if (existing) {
       if (existing.parentElement !== host) place(existing, host);
       return;
     }
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = site === INSTAGRAM ? 'lvd-button lvd-instagram' : 'lvd-button';
+    button.className = site === INSTAGRAM && isVideo(media) && !media.closest('li') ? 'lvd-button lvd-instagram' : 'lvd-button';
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span role="status"></span>';
-    setState(button, 'idle');
+    setState(button, 'idle', getLabel(media));
     // Que el clic no llegue al reproductor (pausaría el vídeo o abriría la publicación).
     for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown', 'keyup']) {
       button.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
     }
     button.addEventListener('click', (e) => {
       e.preventDefault();
-      download(video, button);
+      download(media, button);
     });
-    buttons.set(video, button);
+    buttons.set(media, button);
     place(button, host);
   }
 
-  const scan = () => document.querySelectorAll('video').forEach(addButton);
+  function scan() {
+    const images = new Set(site.getImages());
+    // La portada de un reel es una foto suelta hasta que aparece su vídeo.
+    for (const img of withButton) {
+      if (images.has(img)) continue;
+      buttons.get(img)?.remove();
+      buttons.delete(img);
+      withButton.delete(img);
+    }
+    for (const img of images) withButton.add(img);
+    [...document.querySelectorAll('video'), ...images].forEach(addButton);
+  }
 
   // Las tres redes cargan y reciclan publicaciones al hacer scroll.
   let pending = false;
-  new MutationObserver(() => {
+  const scheduleScan = () => {
     if (pending) return;
     pending = true;
     setTimeout(() => { pending = false; scan(); }, 300);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  };
+  new MutationObserver(scheduleScan).observe(document.documentElement, { childList: true, subtree: true });
+  // Las fotos no tienen tamaño hasta que cargan.
+  document.addEventListener('load', scheduleScan, true);
   scan();
 })();

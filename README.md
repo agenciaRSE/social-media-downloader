@@ -38,6 +38,7 @@ LinkedIn already serves a complete MP4 of its videos, picture and sound together
 - 🖱️ **One button on each video**, in the feed, search, company pages and single posts.
 - 🏆 **Best quality, chosen for you.** It compares the MP4 versions LinkedIn offers and takes the best one.
 - 🏷️ **Files you can find later:** `Author - First line of the post.mp4`.
+- 🖼️ **Photos from X and Instagram** too: the original file on X, the largest one the page loads on Instagram.
 - 🌐 **Also on X and Instagram** (feed, posts, reels and carousels). On Instagram it saves the best complete MP4, usually 720p.
 - 🔓 **Public posts too**, without signing in.
 - 🪶 **Tiny.** Three short scripts, no dependencies, no build step.
@@ -70,7 +71,7 @@ flowchart LR
 | Permission | What for |
 |---|---|
 | `linkedin.com`, `x.com`, `instagram.com` | Show the button and find the video |
-| `licdn.com`, `video.twimg.com`, `cdninstagram.com`, `fbcdn.net` | Check the size of each version on their media servers |
+| `licdn.com`, `video.twimg.com`, `pbs.twimg.com`, `cdninstagram.com`, `fbcdn.net` | Check each version of the file on their media servers |
 | `downloads` | Save the file |
 
 ## ❓ FAQ

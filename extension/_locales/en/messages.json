@@ -24,9 +24,15 @@
     "message": "Link expired: reload the page"
   },
   "failed": {
-    "message": "Could not download the video"
+    "message": "Could not download the file"
   },
   "fallbackName": {
     "message": "Video"
+  },
+  "downloadImage": {
+    "message": "Download image"
+  },
+  "fallbackImageName": {
+    "message": "Image"
   }
 }
