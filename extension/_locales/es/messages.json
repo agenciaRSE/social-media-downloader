@@ -34,5 +34,16 @@
   },
   "fallbackImageName": {
     "message": "Imagen"
+  },
+  "playFirst": {
+    "message": "Dale al play y vuelve a pulsar"
+  },
+  "updateAvailable": {
+    "message": "Hay una versión nueva ($VERSION$): haz clic para descargarla",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
   }
 }

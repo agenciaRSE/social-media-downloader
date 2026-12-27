@@ -34,5 +34,16 @@
   },
   "fallbackImageName": {
     "message": "Image"
+  },
+  "playFirst": {
+    "message": "Play the video and try again"
+  },
+  "updateAvailable": {
+    "message": "New version available ($VERSION$): click to download it",
+    "placeholders": {
+      "version": {
+        "content": "$1"
+      }
+    }
   }
 }

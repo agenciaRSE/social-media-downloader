@@ -32,9 +32,43 @@ function toFilename(name, fallback, extension) {
   return `${short || chrome.i18n.getMessage(fallback)}.${extension}`;
 }
 
-async function download({ urls, name, type }) {
+// Lee la cabecera del MP4: tiene que durar lo mismo que el vídeo y llevar imagen y audio.
+async function isSameVideo(url, duration) {
+  try {
+    const res = await fetch(url, { headers: { Range: 'bytes=0-1048575' }, credentials: 'omit' });
+    if (!res.ok) return false;
+    const reader = res.body.getReader();
+    const chunks = [];
+    for (let size = 0; size < 1048576; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      size += value.length;
+    }
+    reader.cancel().catch(() => {});
+    const bytes = new Uint8Array(await new Blob(chunks).arrayBuffer());
+    const text = new TextDecoder('latin1').decode(bytes);
+    const at = text.indexOf('mvhd');
+    if (at < 0 || !/hdlr.{8}vide/s.test(text) || !/hdlr.{8}soun/s.test(text)) return false;
+    const view = new DataView(bytes.buffer, at + 4);
+    const isLong = view.getUint8(0) === 1;
+    const timescale = view.getUint32(isLong ? 20 : 12);
+    const length = isLong ? Number(view.getBigUint64(24)) : view.getUint32(16);
+    return Math.abs(length / timescale - duration) <= 1;
+  } catch {
+    return false;
+  }
+}
+
+async function download({ urls, name, type, duration }) {
   const isImage = type === 'image';
-  const files = (await Promise.all(urls.filter(isKnownMedia).map(getInfo))).filter(Boolean);
+  let known = urls.filter(isKnownMedia);
+  if (duration) {
+    const same = await Promise.all(known.map((url) => isSameVideo(url, duration)));
+    known = known.filter((_, i) => same[i]);
+    if (!known.length) return { error: chrome.i18n.getMessage('noMp4') };
+  }
+  const files = (await Promise.all(known.map(getInfo))).filter(Boolean);
   if (!files.length) return { error: chrome.i18n.getMessage('expired') };
   // Las fotos llegan ordenadas de mejor a peor. De los vídeos, que vienen en varias
   // calidades, el que más pesa es el mejor.
@@ -50,7 +84,53 @@ async function download({ urls, name, type }) {
   return {};
 }
 
+// Se instala a mano y no se actualiza sola: una vez al día, como mucho, pregunta a
+// GitHub cuál es la última versión y, si hay una nueva, lo marca en el icono.
+const REPO = 'agenciaRSE/social-media-downloader';
+const DAY = 24 * 60 * 60 * 1000;
+
+function isNewer(latest, current) {
+  const a = latest.split('.').map(Number);
+  const b = current.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  }
+  return false;
+}
+
+async function checkUpdate() {
+  let { checkedAt = 0, latest = '' } = await chrome.storage.local.get(['checkedAt', 'latest']);
+  if (Date.now() - checkedAt > DAY) {
+    await chrome.storage.local.set({ checkedAt: Date.now() });
+    try {
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { credentials: 'omit' });
+      const tag = res.ok ? (await res.json()).tag_name : '';
+      if (/^v\d+\.\d+\.\d+$/.test(tag)) {
+        latest = tag.slice(1);
+        await chrome.storage.local.set({ latest });
+      }
+    } catch {
+      // Sin conexión: se vuelve a mirar mañana.
+    }
+  }
+  const hasUpdate = isNewer(latest, chrome.runtime.getManifest().version);
+  await chrome.action.setBadgeBackgroundColor({ color: '#b24020' });
+  await chrome.action.setBadgeText({ text: hasUpdate ? '1' : '' });
+  await chrome.action.setTitle({
+    title: hasUpdate ? chrome.i18n.getMessage('updateAvailable', [latest]) : chrome.i18n.getMessage('name'),
+  });
+  return hasUpdate;
+}
+
+chrome.runtime.onInstalled.addListener(() => { checkUpdate().catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { checkUpdate().catch(() => {}); });
+chrome.action.onClicked.addListener(async () => {
+  const hasUpdate = await checkUpdate().catch(() => false);
+  chrome.tabs.create({ url: `https://github.com/${REPO}${hasUpdate ? '/releases/latest' : ''}` });
+});
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  checkUpdate().catch(() => {});
   download(message).then(sendResponse, () => sendResponse({ error: chrome.i18n.getMessage('failed') }));
   return true;
 });

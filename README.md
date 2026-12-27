@@ -56,7 +56,7 @@ LinkedIn, X and Instagram already serve complete MP4 files, picture and sound to
 3. Click **Load unpacked** and pick the `social-media-downloader` folder.
 4. Reload any LinkedIn, X or Instagram tab you had open.
 
-It needs Chrome 111 or later. To update, replace the folder with the new version and click the reload icon in `chrome://extensions`.
+It needs Chrome 111 or later. The toolbar icon shows a **1** when there is a new version: click it to download it. To update, replace the folder with the new version and click the reload icon in `chrome://extensions`.
 
 ## 🧩 How it works
 
@@ -77,12 +77,13 @@ flowchart LR
 | `linkedin.com`, `x.com`, `instagram.com` | Show the button and find the video |
 | `licdn.com`, `video.twimg.com`, `pbs.twimg.com`, `cdninstagram.com`, `fbcdn.net` | Check each version of the file on their media servers |
 | `downloads` | Save the file |
+| `storage` | Remember the last update check |
 
 ## ❓ FAQ
 
 **The button says there is no MP4.** The site does not offer a complete file for that video. It happens with live streams and their replays.
 
-**It stopped working.** The site has probably changed its pages. [Open an issue](https://github.com/agenciaRSE/social-media-downloader/issues) with the link to a public post.
+**It stopped working.** The site has probably changed its pages. The extension looks for the file elsewhere when that happens, and checks it is the right video before saving it, but it cannot cover every change. [Open an issue](https://github.com/agenciaRSE/social-media-downloader/issues) with the link to a public post.
 
 **Can I download anything?** Technically, what you can already see. Legally, it still belongs to its author: download your own files, or those you have permission to use, and check each site's terms.
 
@@ -90,6 +91,7 @@ flowchart LR
 
 ```sh
 python tools/build-zip.py       # checks the manifest and languages, and builds dist/*.zip
+node tools/smoke.cjs            # tries the extension on real public posts (needs playwright)
 node docs/src/render.cjs        # redraws the images (needs playwright-core and ffmpeg)
 ```
 

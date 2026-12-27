@@ -11,10 +11,10 @@
   const getLabel = (media) => t(isVideo(media) ? 'download' : 'downloadImage');
 
   function getUrls(video) {
-    let urls = [];
-    video.addEventListener('lvd-response', (e) => { urls = JSON.parse(e.detail); }, { once: true });
+    let found = { urls: [], guessed: false };
+    video.addEventListener('lvd-response', (e) => { found = JSON.parse(e.detail); }, { once: true });
     video.dispatchEvent(new CustomEvent('lvd-request'));
-    return urls;
+    return found;
   }
 
   const firstLine = (el) => (el?.innerText ?? '').split('\n').map((s) => s.trim()).find(Boolean) ?? '';
@@ -168,9 +168,12 @@
     let error;
     try {
       const video = isVideo(media);
-      const urls = video ? getUrls(media) : site.getImageUrls(media);
-      if (urls.length) {
-        ({ error } = await chrome.runtime.sendMessage({ urls, name: getName(media), type: video ? 'video' : 'image' }));
+      const { urls, guessed } = video ? getUrls(media) : { urls: site.getImageUrls(media), guessed: false };
+      if (guessed && urls.length && !Number.isFinite(media.duration)) {
+        // Sin duración no se puede comprobar que el archivo es el de este vídeo.
+        error = t('playFirst');
+      } else if (urls.length) {
+        ({ error } = await chrome.runtime.sendMessage({ urls, name: getName(media), type: video ? 'video' : 'image', duration: guessed ? media.duration : null }));
       } else {
         error = t('noMp4');
       }

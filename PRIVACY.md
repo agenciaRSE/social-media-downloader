@@ -7,7 +7,11 @@ What it does, and why:
 - **Access to linkedin.com, x.com and instagram.com pages:** to place the download button on each video or photo and read, inside the page, the address of its file, the author's name and the first line of the post. The last two are used only to name the file.
 - **Access to their media servers (licdn.com, video.twimg.com, pbs.twimg.com, cdninstagram.com and fbcdn.net):** to check each version of the video or photo and pick the best one.
 - **`downloads` permission:** to save the file to your computer with Chrome's own download manager.
+- **`storage` permission:** to remember, on your computer, the date of the last update check and the latest version number.
 
-The only network requests go to those media servers, and only when you click the button.
+Network requests go only to:
+
+- **Those media servers,** when you click the button.
+- **GitHub (api.github.com),** once a day at most, to ask which version is the latest. The request carries no information about you or about what you download, although GitHub, like any website, sees your IP address.
 
 Questions: open an [issue](https://github.com/agenciaRSE/social-media-downloader/issues).

@@ -68,6 +68,53 @@
     return raw ? JSON.parse(raw) : [];
   }
 
+  // Reserva por si la red cambia el nombre o el sitio de sus datos: cualquier dirección
+  // de MP4 que haya en los componentes que envuelven solo a este vídeo. Aquí no se sabe
+  // si es el vídeo correcto; background.js lo comprueba antes de descargar.
+  function searchAnywhere(video) {
+    const urls = new Set();
+    const seen = new Set();
+    const isMedia = (s) =>
+      /^https:\/\/[^/]+\.(?:licdn\.com|twimg\.com|cdninstagram\.com|fbcdn\.net)\//.test(s) && /\.mp4(?:\?|$)|\/mp4-|\/playlist\/vid\//.test(s);
+    const visit = (value, depth) => {
+      if (typeof value === 'string') {
+        if (value.length < 4000 && isMedia(value)) urls.add(value);
+        return;
+      }
+      if (!value || typeof value !== 'object' || value instanceof Node || value === window) return;
+      if (depth > 7 || seen.size > 20000 || seen.has(value)) return;
+      seen.add(value);
+      for (const key of Object.keys(value)) {
+        if (key === 'children' || key === '_owner') continue;
+        try {
+          visit(value[key], depth + 1);
+        } catch {
+          // Propiedades que no se dejan leer.
+        }
+      }
+    };
+    for (let el = video; el && el !== document.body && el.querySelectorAll('video').length <= 1; el = el.parentElement) {
+      // Las páginas públicas llevan los datos en atributos, a veces como JSON.
+      for (const node of [el, ...el.querySelectorAll('video, source, [data-sources]')]) {
+        for (const { value } of node.attributes) {
+          for (const [url] of value.matchAll(/https:\/\/[^\s"'<>\\]+/g)) visit(url, 0);
+        }
+      }
+      for (const key of Object.keys(el)) {
+        if (key.startsWith('__reactProps')) visit(el[key], 0);
+        if (!key.startsWith('__reactFiber')) continue;
+        // Los componentes que hay entre este elemento y el siguiente de la página.
+        let fiber = el[key];
+        do {
+          visit(fiber.memoizedProps, 0);
+          fiber = fiber.return;
+        } while (fiber && !(fiber.stateNode instanceof Element));
+      }
+      if (urls.size) break;
+    }
+    return [...urls].slice(0, 12);
+  }
+
   const fromElement = (video) => [{ src: video.currentSrc || video.src }];
 
   const isSite = (domain) => location.hostname === domain || location.hostname.endsWith(`.${domain}`);
@@ -88,6 +135,14 @@
       }
       if (urls.length) break;
     }
-    video.dispatchEvent(new CustomEvent('lvd-response', { detail: JSON.stringify([...new Set(urls)]) }));
+    const guessed = !urls.length;
+    if (guessed) {
+      try {
+        urls = searchAnywhere(video);
+      } catch {
+        urls = [];
+      }
+    }
+    video.dispatchEvent(new CustomEvent('lvd-response', { detail: JSON.stringify({ urls: [...new Set(urls)], guessed }) }));
   }, true);
 })();
