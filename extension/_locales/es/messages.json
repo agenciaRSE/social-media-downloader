@@ -1,9 +1,9 @@
 {
   "name": {
-    "message": "Descargar vídeos de LinkedIn"
+    "message": "Social Media Downloader"
   },
   "description": {
-    "message": "Guarda el MP4 original de los vídeos de LinkedIn con un clic. Audio sincronizado, sin límites y sin cuenta."
+    "message": "Guarda vídeos y fotos de LinkedIn, X e Instagram con un clic. En la mejor calidad disponible, sin límites y sin cuenta."
   },
   "download": {
     "message": "Descargar vídeo"

@@ -1,6 +1,6 @@
 # Privacy policy
 
-**Video Downloader for LinkedIn** does not collect, store or send personal information, usage data or videos to us or to any third party. There is no server, no analytics and no account.
+**Social Media Downloader** does not collect, store or send personal information, usage data or files to us or to any third party. There is no server, no analytics and no account.
 
 What it does, and why:
 
@@ -10,4 +10,4 @@ What it does, and why:
 
 The only network requests go to those media servers, and only when you click the button.
 
-Questions: open an [issue](https://github.com/agenciaRSE/linkedin-video-downloader/issues).
+Questions: open an [issue](https://github.com/agenciaRSE/social-media-downloader/issues).

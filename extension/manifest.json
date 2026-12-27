@@ -3,9 +3,9 @@
   "name": "__MSG_name__",
   "description": "__MSG_description__",
   "default_locale": "en",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "author": "AGENCIA RSE",
-  "homepage_url": "https://github.com/agenciaRSE/linkedin-video-downloader",
+  "homepage_url": "https://github.com/agenciaRSE/social-media-downloader",
   "minimum_chrome_version": "111",
   "permissions": [
     "downloads"

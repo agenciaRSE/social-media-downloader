@@ -1,11 +1,11 @@
-"""Empaqueta extension/ en dist/linkedin-video-downloader-<version>.zip y comprueba manifest e idiomas."""
+"""Empaqueta extension/ en dist/social-media-downloader-<version>.zip y comprueba manifest e idiomas."""
 import json
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "extension"
-NAME = "linkedin-video-downloader"
+NAME = "social-media-downloader"
 
 manifest = json.loads((SRC / "manifest.json").read_text("utf-8"))
 used = list(manifest["icons"].values()) + [manifest["background"]["service_worker"]]

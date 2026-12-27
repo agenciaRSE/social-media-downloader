@@ -19,16 +19,26 @@
 
   const firstLine = (el) => (el?.innerText ?? '').split('\n').map((s) => s.trim()).find(Boolean) ?? '';
 
+  const LINKEDIN_POST = '[role="listitem"], [role="article"], article, .feed-shared-update-v2';
+
   const LINKEDIN = {
     profile: /^\/(?:in|company|showcase|school)\/[^/]+/,
-    getCard: (video) =>
-      video.closest('[role="listitem"], [role="article"], article, .feed-shared-update-v2') ?? document.querySelector('main'),
+    getCard: (media) =>
+      media.closest(LINKEDIN_POST) ?? media.closest('[role="dialog"], dialog') ?? document.querySelector('main'),
     getText: (card) =>
       firstLine(card.querySelector(
         '[data-testid="expandable-text-box"], [data-test-id="main-feed-activity-card__commentary"], .update-components-text'
       )),
-    getHost: (video) => video.parentElement?.closest('[data-vjs-player], .video-js') ?? video.parentElement,
-    getImages: () => [],
+    getHost: (media) =>
+      isVideo(media) ? media.parentElement?.closest('[data-vjs-player], .video-js') ?? media.parentElement : getOuterBox(media),
+    // Fuera logos, cabeceras, portadas de vídeo y miniaturas de artículos y enlaces.
+    getImages: () => [...document.querySelectorAll('img[src*=".licdn.com/dms/image/"]')].filter((img) =>
+      img.offsetWidth >= 100 &&
+      img.closest(`${LINKEDIN_POST}, [role="dialog"], dialog`) &&
+      !/\/(?:videocover|profile|company|articleshare|event|group)-/.test(img.src) &&
+      !img.closest('a[href*="/pulse/"]') &&
+      !isUnderVideo(img)),
+    getImageUrls: getBySize,
   };
 
   const X = {
@@ -55,7 +65,7 @@
     // Las fotos con enlace son miniaturas de otras publicaciones o portadas de reels.
     getImages: () => [...document.querySelectorAll('main img, article img, [role="dialog"] img')]
       .filter((img) => !img.closest('a[href]') && img.offsetWidth >= 200 && !isUnderVideo(img)),
-    getImageUrls: (img) => [img.currentSrc || img.src],
+    getImageUrls: getBySize,
   };
 
   const isSite = (domain) => location.hostname === domain || location.hostname.endsWith(`.${domain}`);
@@ -70,6 +80,16 @@
       if (el.matches('main, [role="dialog"]')) break;
     }
     return null;
+  }
+
+  // Las direcciones de la foto, de la más grande a la más pequeña.
+  function getBySize(img) {
+    const sizes = img.srcset
+      .split(/,\s+/)
+      .map((s) => s.trim().split(/\s+/))
+      .filter(([url]) => url)
+      .sort((a, b) => parseFloat(b[1]) - parseFloat(a[1]));
+    return [...sizes.map(([url]) => url), img.currentSrc || img.src];
   }
 
   function isUnderVideo(img) {
