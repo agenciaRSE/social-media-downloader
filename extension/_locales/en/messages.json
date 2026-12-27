@@ -27,6 +27,6 @@
     "message": "Could not download the video"
   },
   "fallbackName": {
-    "message": "LinkedIn video"
+    "message": "Video"
   }
 }

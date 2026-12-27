@@ -18,29 +18,94 @@
 
   const firstLine = (el) => (el?.innerText ?? '').split('\n').map((s) => s.trim()).find(Boolean) ?? '';
 
+  const LINKEDIN = {
+    profile: /^\/(?:in|company|showcase|school)\/[^/]+/,
+    getCard: (video) =>
+      video.closest('[role="listitem"], [role="article"], article, .feed-shared-update-v2') ?? document.querySelector('main'),
+    getText: (card) =>
+      firstLine(card.querySelector(
+        '[data-testid="expandable-text-box"], [data-test-id="main-feed-activity-card__commentary"], .update-components-text'
+      )),
+    getHost: (video) => video.parentElement?.closest('[data-vjs-player], .video-js') ?? video.parentElement,
+  };
+
+  const X = {
+    profile: /^\/\w+$/,
+    getCard: getCardAround,
+    getText: (card) => firstLine(card.querySelector('[lang]')),
+    getHost: getOuterBox,
+  };
+
+  const INSTAGRAM = {
+    profile: /^\/(?!(?:explore|reels|direct|stories|p)\/)[\w.]+(?=\/(?:reels\/)?$)/,
+    getCard: getCardAround,
+    getText: getInstagramText,
+    getHost: getOuterBox,
+  };
+
+  const isSite = (domain) => location.hostname === domain || location.hostname.endsWith(`.${domain}`);
+  const site = isSite('x.com') ? X : isSite('instagram.com') ? INSTAGRAM : LINKEDIN;
+
+  // La publicación o, donde no hay <article>, el primer contenedor que ya incluye al autor.
+  function getCardAround(video) {
+    const article = video.closest('article');
+    if (article) return article;
+    for (let el = video.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (getAuthor(el).name) return el;
+      if (el.matches('main, [role="dialog"]')) break;
+    }
+    return null;
+  }
+
+  // X e Instagram tapan el vídeo con capas transparentes: el botón va en el contenedor
+  // más externo que mide lo mismo, sin salir de la diapositiva de un carrusel.
+  function getOuterBox(video) {
+    let host = video.parentElement;
+    const same = (a, b) => Math.abs(a - b) <= 4;
+    while (host && video.offsetWidth && !host.matches('li, article')) {
+      const next = host.parentElement;
+      if (!next || !same(next.offsetWidth, video.offsetWidth) || !same(next.offsetHeight, video.offsetHeight)) break;
+      if (next.querySelectorAll('video').length > 1) break;
+      host = next;
+    }
+    return host;
+  }
+
+  // El pie va detrás del nombre del autor, que en feed y publicaciones sale dos veces.
+  function getInstagramText(card, author) {
+    const links = author.links.filter((a) => firstLine(a));
+    const start = links[1] ?? links[0];
+    if (!start) return '';
+    for (const el of card.querySelectorAll('h1, span, div')) {
+      if (!(start.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) || el.closest('a, button, time')) continue;
+      const ownText = [...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.data).join('').trim();
+      // En el visor de reels el propio pie es un botón; «Seguir» o «Siguiendo» también, pero cortos.
+      if (ownText.length > (el.closest('[role="button"]') ? 20 : 6)) return firstLine(el);
+    }
+    return '';
+  }
+
   // El autor es el primer perfil enlazado dos veces (foto y nombre); así no se
-  // confunde con el «A Fulano le gusta esto» de encima.
+  // confunde con el «A Fulano le gusta esto» o el «Fulano reposteó» de encima.
   function getAuthor(card) {
     const profiles = new Map();
     for (const a of card.querySelectorAll('a[href]')) {
-      const id = new URL(a.href, location.href).pathname.match(/^\/(?:in|company|showcase|school)\/[^/]+/)?.[0];
+      const id = new URL(a.href, location.href).pathname.match(site.profile)?.[0];
       if (!id) continue;
-      const p = profiles.get(id) ?? { links: 0, name: '' };
-      p.links++;
+      const p = profiles.get(id) ?? { links: [], name: '' };
+      p.links.push(a);
       p.name ||= firstLine(a).split('•')[0].trim();
       profiles.set(id, p);
     }
     const named = [...profiles.values()].filter((p) => p.name);
-    return (named.find((p) => p.links > 1) ?? named[0])?.name ?? '';
+    return named.find((p) => p.links.length > 1) ?? named[0] ?? { links: [], name: '' };
   }
 
   function getName(video) {
-    const card = video.closest('[role="listitem"], [role="article"], article, .feed-shared-update-v2') ?? document.querySelector('main');
+    const card = site.getCard(video);
     if (!card) return '';
-    const text = card.querySelector(
-      '[data-testid="expandable-text-box"], [data-test-id="main-feed-activity-card__commentary"], .update-components-text'
-    );
-    return [getAuthor(card), firstLine(text)].filter(Boolean).join(' - ');
+    const author = getAuthor(card);
+    return [author.name, site.getText(card, author)].filter(Boolean).join(' - ');
   }
 
   function setState(button, state, label = LABEL) {
@@ -79,8 +144,7 @@
   const buttons = new WeakMap();
 
   function addButton(video) {
-    const parent = video.parentElement;
-    const host = parent?.closest('[data-vjs-player], .video-js') ?? parent;
+    const host = site.getHost(video);
     if (!host) return;
     // El reproductor envuelve el vídeo después de cargarlo: el botón se muda con él.
     const existing = buttons.get(video);
@@ -90,7 +154,7 @@
     }
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'lvd-button';
+    button.className = site === INSTAGRAM ? 'lvd-button lvd-instagram' : 'lvd-button';
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span role="status"></span>';
     setState(button, 'idle');
     // Que el clic no llegue al reproductor (pausaría el vídeo o abriría la publicación).
@@ -107,7 +171,7 @@
 
   const scan = () => document.querySelectorAll('video').forEach(addButton);
 
-  // LinkedIn carga y recicla publicaciones al hacer scroll.
+  // Las tres redes cargan y reciclan publicaciones al hacer scroll.
   let pending = false;
   new MutationObserver(() => {
     if (pending) return;

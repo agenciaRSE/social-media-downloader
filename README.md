@@ -38,6 +38,7 @@ LinkedIn already serves a complete MP4 of its videos, picture and sound together
 - 🖱️ **One button on each video**, in the feed, search, company pages and single posts.
 - 🏆 **Best quality, chosen for you.** It compares the MP4 versions LinkedIn offers and takes the best one.
 - 🏷️ **Files you can find later:** `Author - First line of the post.mp4`.
+- 🌐 **Also on X and Instagram** (feed, posts, reels and carousels). On Instagram it saves the best complete MP4, usually 720p.
 - 🔓 **Public posts too**, without signing in.
 - 🪶 **Tiny.** Three short scripts, no dependencies, no build step.
 - 🔒 **Private.** No analytics, no server. See [PRIVACY.md](PRIVACY.md).
@@ -62,14 +63,14 @@ flowchart LR
     C --> D["💾 Chrome<br>downloads"]
 ```
 
-- [`page.js`](extension/page.js) runs in the page and reads the MP4 addresses from LinkedIn's own player.
+- [`page.js`](extension/page.js) runs in the page and reads the MP4 addresses from each site's own player.
 - [`content.js`](extension/content.js) adds the button and builds the file name.
 - [`background.js`](extension/background.js) picks the largest file and hands it to Chrome.
 
 | Permission | What for |
 |---|---|
-| `linkedin.com` | Show the button and find the video |
-| `licdn.com` | Check the size of each version on LinkedIn's media servers |
+| `linkedin.com`, `x.com`, `instagram.com` | Show the button and find the video |
+| `licdn.com`, `video.twimg.com`, `cdninstagram.com`, `fbcdn.net` | Check the size of each version on their media servers |
 | `downloads` | Save the file |
 
 ## ❓ FAQ

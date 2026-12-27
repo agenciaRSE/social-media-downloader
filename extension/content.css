@@ -19,6 +19,8 @@
   cursor: pointer;
   transition: background-color 0.15s;
 }
+/* En el feed de Instagram la cabecera va encima del vídeo. */
+article .lvd-instagram { top: 60px; }
 .lvd-button:hover { background: #0a66c2; }
 .lvd-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .lvd-button svg {
