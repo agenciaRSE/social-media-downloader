@@ -1,0 +1,22 @@
+# Prueba la extensión cada día con publicaciones públicas. Si falla, GitHub avisa por email.
+name: Daily check
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-package-lock playwright@1
+      - run: npx playwright install --with-deps chromium
+      # Un segundo intento evita avisos por un fallo puntual de la red.
+      - run: node tools/smoke.cjs || (sleep 60 && node tools/smoke.cjs)
+      - run: node tools/smoke.cjs --fallback || (sleep 60 && node tools/smoke.cjs --fallback)
