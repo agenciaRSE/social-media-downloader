@@ -6,7 +6,12 @@
     done: 'm5 12.5 4.5 4.5L19 7.5',
     error: 'M12 6v7m0 4v.5',
   };
-  const t = (key) => chrome.i18n.getMessage(key);
+  // Los textos se leen al empezar: si la extensión se actualiza con la pestaña abierta, chrome.i18n
+  // deja de responder y las publicaciones nuevas se quedarían sin botón y sin el aviso de recargar.
+  const TEXTS = Object.fromEntries(
+    ['download', 'downloadImage', 'preparing', 'started', 'noMp4', 'playFirst', 'reload'].map((key) => [key, chrome.i18n.getMessage(key)])
+  );
+  const t = (key) => TEXTS[key];
   const isVideo = (media) => media.tagName === 'VIDEO';
   const getLabel = (media) => t(isVideo(media) ? 'download' : 'downloadImage');
 
