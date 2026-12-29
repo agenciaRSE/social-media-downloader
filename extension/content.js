@@ -68,8 +68,42 @@
     getImageUrls: getBySize,
   };
 
+  // Bluesky guarda el archivo que subió el autor en el servidor de su cuenta. Las direcciones
+  // de la foto y de la carátula del vídeo llevan la cuenta (did) y el archivo (cid).
+  function getBlueskyBlob(media) {
+    const [, did, cid] = decodeURIComponent(media.poster || media.src).match(/\/(?:plain|watch)\/(did:[^/]+)\/(\w+)/) ?? [];
+    return cid ? { did, cid } : null;
+  }
+
+  const BLUESKY_POST = 'div[role="link"], [data-testid^="postThreadItem-by-"], [data-testid^="feedItem-by-"]';
+
+  const BLUESKY = {
+    profile: /^\/profile\/[^/]+$/,
+    getCard: (media) => {
+      const card = media.closest(BLUESKY_POST);
+      if (card || isVideo(media)) return card;
+      // La foto ampliada se abre fuera de la publicación, que sigue debajo.
+      const { cid } = getBlueskyBlob(media) ?? {};
+      return cid && [...document.querySelectorAll(`img[src*="${cid}"]`)].map((img) => img.closest(BLUESKY_POST)).find(Boolean);
+    },
+    getText: (card) => firstLine(card.querySelector('[data-testid="postText"]') ?? card.querySelector('[data-word-wrap]')),
+    getHost: getOuterBox,
+    // En las publicaciones citadas el autor no lleva enlace, pero su nombre va primero.
+    getAuthorName: firstLine,
+    // Los GIF no son archivos de la cuenta: traen su propio MP4.
+    getVideo: (video) => ({
+      urls: [...video.querySelectorAll('source[type="video/mp4"]')].map((s) => s.src),
+      blob: getBlueskyBlob(video),
+    }),
+    // Las fotos con enlace a otra web son miniaturas de artículos.
+    getImages: () => [...document.querySelectorAll('img[src*="//cdn.bsky.app/img/feed_"]')]
+      .filter((img) => img.offsetWidth >= 100 && !img.closest('a[href^="http"]')),
+    getImageUrls: ({ src }) => [src.replace('/feed_thumbnail/', '/feed_fullsize/')],
+    getBlob: getBlueskyBlob,
+  };
+
   const isSite = (domain) => location.hostname === domain || location.hostname.endsWith(`.${domain}`);
-  const site = isSite('x.com') ? X : isSite('instagram.com') ? INSTAGRAM : LINKEDIN;
+  const site = isSite('x.com') ? X : isSite('instagram.com') ? INSTAGRAM : isSite('bsky.app') ? BLUESKY : LINKEDIN;
 
   // La publicación o, donde no hay <article>, el primer contenedor que ya incluye al autor.
   function getCardAround(video) {
@@ -102,7 +136,7 @@
     });
   }
 
-  // X e Instagram tapan vídeos y fotos con capas transparentes: el botón va en el contenedor
+  // X, Instagram y Bluesky tapan vídeos y fotos con capas transparentes: el botón va en el contenedor
   // más externo que mide lo mismo, sin salir de la diapositiva de un carrusel.
   function getOuterBox(media) {
     let host = media.parentElement;
@@ -150,7 +184,7 @@
     const card = site.getCard(media);
     if (!card) return site.getFallbackName?.(media) ?? '';
     const author = getAuthor(card);
-    return [author.name, site.getText(card, author)].filter(Boolean).join(' - ');
+    return [author.name || site.getAuthorName?.(card), site.getText(card, author)].filter(Boolean).join(' - ');
   }
 
   function setState(button, state, label) {
@@ -168,12 +202,14 @@
     let error;
     try {
       const video = isVideo(media);
-      const { urls, guessed } = video ? getUrls(media) : { urls: site.getImageUrls(media), guessed: false };
+      const { urls, guessed = false, blob = null } = video
+        ? (site.getVideo ?? getUrls)(media)
+        : { urls: site.getImageUrls(media), blob: site.getBlob?.(media) };
       if (guessed && urls.length && !Number.isFinite(media.duration)) {
         // Sin duración no se puede comprobar que el archivo es el de este vídeo.
         error = t('playFirst');
-      } else if (urls.length) {
-        ({ error } = await chrome.runtime.sendMessage({ urls, name: getName(media), type: video ? 'video' : 'image', duration: guessed ? media.duration : null }));
+      } else if (urls.length || blob) {
+        ({ error } = await chrome.runtime.sendMessage({ urls, blob, name: getName(media), type: video ? 'video' : 'image', duration: guessed ? media.duration : null }));
       } else {
         error = t('noMp4');
       }
@@ -206,6 +242,7 @@
     button.type = 'button';
     button.className = site === INSTAGRAM && isVideo(media) && !media.closest('li') ? 'lvd-button lvd-instagram' : 'lvd-button';
     button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span role="status"></span>';
+    if (site === BLUESKY) button.classList.add('lvd-bluesky');
     setState(button, 'idle', getLabel(media));
     // Que el clic no llegue al reproductor (pausaría el vídeo o abriría la publicación).
     for (const type of ['click', 'dblclick', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'keydown', 'keyup']) {
@@ -232,7 +269,7 @@
     [...document.querySelectorAll('video'), ...images].forEach(addButton);
   }
 
-  // Las tres redes cargan y reciclan publicaciones al hacer scroll.
+  // Las redes cargan y reciclan publicaciones al hacer scroll.
   let pending = false;
   const scheduleScan = () => {
     if (pending) return;

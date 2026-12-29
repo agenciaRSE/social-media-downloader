@@ -1,4 +1,4 @@
-const MEDIA_DOMAINS = ['licdn.com', 'twimg.com', 'cdninstagram.com', 'fbcdn.net'];
+const MEDIA_DOMAINS = ['licdn.com', 'twimg.com', 'cdninstagram.com', 'fbcdn.net', 'bsky.app'];
 
 const isKnownMedia = (url) => {
   try {
@@ -60,7 +60,21 @@ async function isSameVideo(url, duration) {
   }
 }
 
-async function download({ urls, name, type, duration }) {
+// Bluesky: cada cuenta puede estar en un servidor distinto, que consta en su ficha pública.
+async function getBlobUrl({ did, cid }) {
+  try {
+    const [, method, id] = did.match(/^did:(plc|web):([a-z0-9.-]+)$/i);
+    const res = await fetch(method === 'plc' ? `https://plc.directory/${did}` : `https://${id}/.well-known/did.json`, { credentials: 'omit' });
+    const { service } = await res.json();
+    const url = new URL('/xrpc/com.atproto.sync.getBlob', service.find((s) => s.id.endsWith('#atproto_pds')).serviceEndpoint);
+    url.search = new URLSearchParams({ did, cid });
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+async function download({ urls, blob, name, type, duration }) {
   const isImage = type === 'image';
   let known = urls.filter(isKnownMedia);
   if (duration) {
@@ -68,6 +82,9 @@ async function download({ urls, name, type, duration }) {
     known = known.filter((_, i) => same[i]);
     if (!known.length) return { error: chrome.i18n.getMessage('noMp4') };
   }
+  // El archivo original va primero: es mejor que cualquier copia de la web.
+  const original = blob && (await getBlobUrl(blob));
+  if (original) known.unshift(original);
   const files = (await Promise.all(known.map(getInfo))).filter(Boolean);
   if (!files.length) return { error: chrome.i18n.getMessage('expired') };
   // Las fotos llegan ordenadas de mejor a peor. De los vídeos, que vienen en varias

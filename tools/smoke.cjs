@@ -1,5 +1,6 @@
 // Prueba la extensión con publicaciones públicas reales, sin sesión.
 // Uso: node tools/smoke.cjs [--fallback | --wrong]
+//   (Bluesky no usa page.js: no tiene búsqueda de reserva y se salta en los dos modos.)
 //   --fallback  anula los lectores normales: tiene que funcionar la búsqueda de reserva.
 //   --wrong     además falsea la duración: tiene que negarse a descargar.
 // Sale con 1 si algo falla. Si la red no enseña la publicación sin sesión, lo cuenta aparte.
@@ -13,6 +14,8 @@ const CASES = [
   { name: 'X foto', kind: 'image', url: 'https://x.com/NASA/status/2136484613333627248' },
   { name: 'Instagram vídeo', kind: 'video', url: 'https://www.instagram.com/astro_anil/reel/DhXkmilv2MU/' },
   { name: 'Instagram foto', kind: 'image', url: 'https://www.instagram.com/natgeo/p/DhbvcukDTfI/' },
+  { name: 'Bluesky vídeo', kind: 'video', url: 'https://bsky.app/profile/esa.int/post/3n4sbm54st224', noFallback: true },
+  { name: 'Bluesky foto', kind: 'image', url: 'https://bsky.app/profile/esa.int/post/3n4ugt6qah22q' },
 ];
 const mode = process.argv[2] ?? '';
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'smd-'));
@@ -59,7 +62,7 @@ async function run(context, { url, kind, post }) {
     }
     return await page.evaluate(async () => {
       const button = document.querySelector('[data-smoke]');
-      if (!button) return { state: document.querySelector('video, article img, main img') ? 'sin botón' : 'sin contenido', title: location.pathname };
+      if (!button) return { state: document.querySelector('video, article img, main img, img[src*="/feed_"]') ? 'sin botón' : 'sin contenido', title: location.pathname };
       button.click();
       for (let i = 0; i < 80 && !['done', 'error'].includes(button.dataset.state); i++) await new Promise((r) => setTimeout(r, 250));
       return { state: button.dataset.state, title: button.title };
@@ -78,7 +81,7 @@ async function run(context, { url, kind, post }) {
     locale: 'en-US',
     args: [`--disable-extensions-except=${ext}`, `--load-extension=${ext}`],
   });
-  const cases = CASES.filter((c) => !mode || c.kind === 'video');
+  const cases = CASES.filter((c) => !mode || (c.kind === 'video' && !c.noFallback));
   const results = await Promise.all(cases.map((c) => run(context, c)));
   await context.close();
   fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 5 });
