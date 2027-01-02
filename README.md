@@ -35,7 +35,7 @@ LinkedIn, X, Instagram and Bluesky already serve complete MP4 files, picture and
 
 ## ✨ Features
 
-- 🖱️ **One button on each video and photo**, in feeds, single posts, reels and carousels.
+- 🖱️ **One button on each video and photo**, in feeds, single posts, reels, carousels and, when signed in, LinkedIn newsletters.
 - 🏆 **Best quality, chosen for you.** It takes the best file each site offers.
 - 🏷️ **Files you can find later:** `Author - First line of the post.mp4`.
 - 🔓 **Public posts too**, without signing in, wherever the site shows them.
