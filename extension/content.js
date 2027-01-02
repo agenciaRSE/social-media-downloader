@@ -32,16 +32,17 @@
       media.closest(LINKEDIN_POST) ?? media.closest('[role="dialog"], dialog') ?? document.querySelector('main'),
     getText: (card) =>
       firstLine(card.querySelector(
-        '[data-testid="expandable-text-box"], [data-test-id="main-feed-activity-card__commentary"], .update-components-text'
+        '[data-testid="expandable-text-box"], [data-test-id="main-feed-activity-card__commentary"], .update-components-text, .update-components-article-first-party__title'
       )),
     getHost: (media) =>
       isVideo(media) ? media.parentElement?.closest('[data-vjs-player], .video-js') ?? media.parentElement : getOuterBox(media),
-    // Fuera logos, cabeceras, portadas de vídeo y miniaturas de artículos y enlaces.
+    // Fuera logos, cabeceras, portadas de vídeo y miniaturas de artículos y enlaces. En la página
+    // de una newsletter las portadas de los artículos son el contenido: ahí sí llevan botón.
     getImages: () => [...document.querySelectorAll('img[src*=".licdn.com/dms/image/"]')].filter((img) =>
       img.offsetWidth >= 100 &&
       img.closest(`${LINKEDIN_POST}, [role="dialog"], dialog`) &&
       !/\/(?:videocover|profile|company|articleshare|event|group)-/.test(img.src) &&
-      !img.closest('a[href*="/pulse/"]') &&
+      (location.pathname.startsWith('/newsletters/') || !img.closest('a[href*="/pulse/"]')) &&
       !isUnderVideo(img)),
     getImageUrls: getBySize,
   };
